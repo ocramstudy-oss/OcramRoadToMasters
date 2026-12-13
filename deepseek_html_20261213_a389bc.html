@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Support Coach — Rell Aviv / Gargamel</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --line:#2a323d;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --good:#3fb950;
+    --bad:#f85149; --warn:#d29922;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:16px}
+  h1{font-size:1.4rem;margin-bottom:4px}
+  h2{font-size:1.05rem;margin-bottom:10px;color:var(--accent)}
+  h3{font-size:.95rem;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:16px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .tab{padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:.85rem;color:var(--muted);transition:.15s}
+  .tab.active{background:var(--accent);color:#0e1116;border-color:var(--accent);font-weight:600}
+  .tab:hover:not(.active){border-color:var(--accent);color:var(--text)}
+  .page{display:none}
+  .page.active{display:block}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .stat{font-size:1.8rem;font-weight:700}
+  .stat-label{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.5px}
+  .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--text);font-size:.9rem;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  label{display:block;font-size:.8rem;color:var(--muted);margin:8px 0 4px}
+  button{background:var(--accent);color:#0e1116;border:none;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:.9rem;margin-top:8px}
+  button:hover{opacity:.9}
+  button.danger{background:var(--bad);color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:.85rem}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:.75rem;text-transform:uppercase}
+  .bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}
+  .bar>div{height:100%;border-radius:4px;transition:width .3s}
+  .checklist label{display:flex;align-items:center;gap:8px;padding:8px;background:var(--panel2);border-radius:6px;margin:6px 0;font-size:.9rem;color:var(--text);cursor:pointer}
+  .checklist input{width:auto}
+  .checklist input:checked + span{text-decoration:line-through;color:var(--muted)}
+  .matchup{background:var(--panel2);border-radius:8px;padding:10px;margin:8px 0;font-size:.88rem}
+  .matchup strong{color:var(--accent)}
+  a{color:var(--accent)}
+  .note{font-size:.8rem;color:var(--muted);margin-top:10px;font-style:italic}
+  canvas{max-width:100%}
+</style>
+</head>
+<body>
+<h1>🎯 Support Coach</h1>
+<p class="sub">Rell Aviv#MIAM · Gargamel#MIAOU — Suivi &amp; progression</p>
+
+<div class="tabs" id="tabs">
+  <div class="tab active" data-page="dash">Dashboard</div>
+  <div class="tab" data-page="add">Ajouter une game</div>
+  <div class="tab" data-page="goals">Objectifs</div>
+  <div class="tab" data-page="routine">Routine</div>
+  <div class="tab" data-page="matchups">Matchups</div>
+  <div class="tab" data-page="mental">Mental</div>
+  <div class="tab" data-page="res">Ressources</div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dash">
+  <div class="grid">
+    <div class="card"><div class="stat-label">LP actuel</div><div class="stat" id="s-lp">0</div><div class="stat-label" id="s-rank">—</div></div>
+    <div class="card"><div class="stat-label">Winrate</div><div class="stat" id="s-wr">0%</div><div class="stat-label" id="s-wl">0V / 0D</div></div>
+    <div class="card"><div class="stat-label">Série en cours</div><div class="stat" id="s-streak">0</div><div class="stat-label" id="s-streak-type">—</div></div>
+    <div class="card"><div class="stat-label">Games suivies</div><div class="stat" id="s-count">0</div></div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Courbe de climb (LP)</h2>
+    <canvas id="chart" height="220"></canvas>
+  </div>
+  <div class="card">
+    <h2>Dernières games</h2>
+    <div style="overflow-x:auto">
+      <table id="tbl">
+        <thead><tr><th>Date</th><th>Champion</th><th>Résultat</th><th>LP</th><th>Vision/min</th><th>Morts lane</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" id="empty-note">Aucune game enregistrée. Va dans "Ajouter une game".</p>
+  </div>
+</div>
+
+<!-- ADD -->
+<div class="page" id="page-add">
+  <div class="card" style="max-width:600px">
+    <h2>Ajouter une game</h2>
+    <label>Champion</label>
+    <input id="f-champ" placeholder="ex: Rell">
+    <label>Résultat</label>
+    <select id="f-result"><option value="win">Victoire</option><option value="loss">Défaite</option></select>
+    <label>LP après la game (ex: +18 → saisis 18, -15 → -15)</label>
+    <input id="f-lp" type="number" placeholder="18">
+    <label>Vision / min (ex: 1.8)</label>
+    <input id="f-vision" type="number" step="0.1" placeholder="1.8">
+    <label>Morts en lane (0-13 min)</label>
+    <input id="f-deaths" type="number" placeholder="1">
+    <label>Notes post-game</label>
+    <textarea id="f-notes" rows="3" placeholder="Ce qui a marché, ce qui a raté..."></textarea>
+    <button id="btn-add">Enregistrer la game</button>
+  </div>
+</div>
+
+<!-- GOALS -->
+<div class="page" id="page-goals">
+  <div class="grid">
+    <div class="card">
+      <h2>Vision / minute</h2>
+      <div class="stat" id="g-vision">0.0</div>
+      <div class="stat-label">Objectif : ≥ 1.5 (cible 1.8)</div>
+      <div class="bar"><div id="g-vision-bar" style="width:0%;background:var(--accent)"></div></div>
+      <p class="note" id="g-vision-status">—</p>
+    </div>
+    <div class="card">
+      <h2>Morts en lane (moy.)</h2>
+      <div class="stat" id="g-deaths">0.0</div>
+      <div class="stat-label">Objectif : ≤ 2 par game</div>
+      <div class="bar"><div id="g-deaths-bar" style="width:0%;background:var(--good)"></div></div>
+      <p class="note" id="g-deaths-status">—</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Rappel des seuils Diamant</h2>
+    <ul style="padding-left:20px;font-size:.9rem;line-height:1.8">
+      <li><strong>Vision/min ≥ 1.5</strong> (cible 1.8 en Diamant)</li>
+      <li><strong>Morts en lane ≤ 2</strong> sur les 13 premières minutes</li>
+      <li><strong>Wards avant objectif</strong> : 2 charges + 1 pink 30s avant</li>
+      <li><strong>Roam</strong> : impacter la mid au moins 1 game sur 2</li>
+      <li><strong>Mental</strong> : aucun message dans le chat sauf timers</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ROUTINE -->
+<div class="page" id="page-routine">
+  <div class="card" style="max-width:600px">
+    <h2>Routine du jour</h2>
+    <div class="checklist">
+      <label><input type="checkbox" data-r="r1"><span>Échauffement : 1 Normal Draft avec le main (15 min)</span></label>
+      <label><input type="checkbox" data-r="r2"><span>Bloc SoloQ : 2-3 games max, 1 seul focus</span></label>
+      <label><input type="checkbox" data-r="r3"><span>Review VOD : 1 défaite serrée, 3 premières morts</span></label>
+      <label><input type="checkbox" data-r="r4"><span>Scrim : objectif macro défini avec la team</span></label>
+      <label><input type="checkbox" data-r="r5"><span>Stop si 2 défaites d'affilée en tilt</span></label>
+    </div>
+    <button id="btn-reset-routine" class="danger">Réinitialiser la routine</button>
+    <p class="note">Les cases se sauvegardent automatiquement.</p>
+  </div>
+</div>
+
+<!-- MATCHUPS -->
+<div class="page" id="page-matchups">
+  <div class="card">
+    <h2>Rell — tips par matchup</h2>
+    <div class="matchup"><strong>vs Supports ranged (Lux, Xerath, Morgana)</strong><br>Ne perds pas de PV niv 1-2. Laisse la wave venir. Attends le niv 3 ou le premier recall. Ne charge pas à travers la wave full PV : flank ou punis s'ils utilisent leurs sorts sur la wave.</div>
+    <div class="matchup"><strong>vs Supports engage (Leona, Nautilus, Blitz)</strong><br>Ne t'aligne pas avec ton ADC. S'ils engagent ton ADC, contre-engage sur leur ADC ou peel. Garde la wave proche de ta tour pour les forcer à overextend, ou freeze si tu as l'avantage.</div>
+    <div class="matchup"><strong>Roaming</strong><br>Timing : après premier recall (wave poussée) ou quand ton ADC base. Pas de roam si la wave crash sous ta tour. Objectif : impacter la mid au moins 1 game sur 2.</div>
+    <div class="matchup"><strong>Vision avant objectif</strong><br>30s avant Dragon/Herald/Baron : 2 charges de ward + 1 pink pour sécuriser la zone. Ne ward pas "pour warder".</div>
+  </div>
+</div>
+
+<!-- MENTAL -->
+<div class="page" id="page-mental">
+  <div class="card" style="max-width:600px">
+    <h2>Journal mental</h2>
+    <label>Humeur (1 = tilté, 5 = serein)</label>
+    <input id="m-mood" type="number" min="1" max="5" placeholder="3">
+    <label>Note du jour</label>
+    <textarea id="m-note" rows="4" placeholder="Ce que je ressens, ce que je veux travailler..."></textarea>
+    <button id="btn-save-mood">Sauvegarder</button>
+    <p class="note" id="m-saved">—</p>
+  </div>
+  <div class="card" style="max-width:600px;margin-top:12px">
+    <h2>Rappels mental</h2>
+    <ul style="padding-left:20px;font-size:.9rem;line-height:1.8">
+      <li>Ne jamais écrire dans le chat (sauf timers).</li>
+      <li>Si ton ADC fait une erreur : "next" ou mute.</li>
+      <li>2 défaites d'affilée en tilt → stop la session.</li>
+      <li>Le support est le stabilisateur mental de l'équipe.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- RES -->
+<div class="page" id="page-res">
+  <div class="card">
+    <h2>Ressources &amp; mentors</h2>
+    <ul style="padding-left:20px;font-size:.9rem;line-height:1.9">
+      <li><a href="https://www.reddit.com/r/summonerschool/" target="_blank">r/summonerschool</a> — threads de mentoring, reviews de replays</li>
+      <li><a href="https://www.leagueofgraphs.com/" target="_blank">LeagueOfGraphs</a> — stats par champion/matchup</li>
+      <li><a href="https://u.gg/lol/champions" target="_blank">U.GG</a> — builds et winrates</li>
+      <li>Streams éducatifs support : cherche des streams commentés (décisions, pas juste gameplay)</li>
+    </ul>
+    <p class="note">Astuce : ajoute ici les liens vers les VOD de tes scrims et les retours de ta team.</p>
+  </div>
+</div>
+
+<script>
+const LS = {
+  games: 'sc_games', routine: 'sc_routine', mood: 'sc_mood'
+};
+const $ = id => document.getElementById(id);
+const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch(e){ return def; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let games = load(LS.games, []);
+
+/* Tabs */
+document.querySelectorAll('#tabs .tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    $('page-'+t.dataset.page).classList.add('active');
+    if(t.dataset.page==='dash') renderDash();
+  };
+});
+
+/* Add game */
+$('btn-add').onclick = () => {
+  const champ = $('f-champ').value.trim();
+  if(!champ){ alert('Renseigne le champion.'); return; }
+  games.push({
+    date: new Date().toLocaleDateString('fr-FR'),
+    champ,
+    result: $('f-result').value,
+    lp: parseFloat($('f-lp').value) || 0,
+    vision: parseFloat($('f-vision').value) || 0,
+    deaths: parseFloat($('f-deaths').value) || 0,
+    notes: $('f-notes').value.trim()
+  });
+  save(LS.games, games);
+  $('f-champ').value=''; $('f-lp').value=''; $('f-vision').value=''; $('f-deaths').value=''; $('f-notes').value='';
+  alert('Game enregistrée ✅');
+  renderDash();
+};
+
+/* Dashboard */
+function renderDash(){
+  const wins = games.filter(g=>g.result==='win').length;
+  const losses = games.length - wins;
+  const wr = games.length ? Math.round(wins/games.length*100) : 0;
+  let lp = 0; games.forEach(g=> lp += g.lp);
+  let streak = 0, type = '—';
+  for(let i=games.length-1;i>=0;i--){
+    if(i===games.length-1){ type = games[i].result==='win'?'Victoires':'Défaites'; streak=1; }
+    else if(games[i].result===games[i+1].result){ streak++; }
+    else break;
+  }
+  $('s-lp').textContent = (lp>=0?'+':'')+lp;
+  $('s-lp').className = 'stat '+(lp>=0?'good':'bad');
+  $('s-rank').textContent = 'LP cumulé (saisie)';
+  $('s-wr').textContent = wr+'%';
+  $('s-wr').className = 'stat '+(wr>=50?'good':'bad');
+  $('s-wl').textContent = wins+'V / '+losses+'D';
+  $('s-streak').textContent = streak;
+  $('s-streak-type').textContent = type;
+  $('s-count').textContent = games.length;
+
+  // table
+  const tb = document.querySelector('#tbl tbody');
+  tb.innerHTML = '';
+  games.slice().reverse().forEach(g=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${g.date}</td><td>${g.champ}</td>
+      <td class="${g.result==='win'?'good':'bad'}">${g.result==='win'?'V':'D'}</td>
+      <td>${g.lp>=0?'+':''}${g.lp}</td><td>${g.vision||'—'}</td><td>${g.deaths||'—'}</td>`;
+    tb.appendChild(tr);
+  });
+  $('empty-note').style.display = games.length?'none':'block';
+
+  // chart
+  drawChart();
+  // goals
+  renderGoals();
+}
+
+function drawChart(){
+  const c = $('chart'); const ctx = c.getContext('2d');
+  const w = c.width = c.clientWidth; const h = c.height = 220;
+  ctx.clearRect(0,0,w,h);
+  if(games.length<2){ ctx.fillStyle='#8b949e'; ctx.font='13px sans-serif'; ctx.fillText('Ajoute au moins 2 games pour voir la courbe.',10,30); return; }
+  let cum=0; const pts = games.map(g=>{ cum+=g.lp; return cum; });
+  const min=Math.min(...pts,0), max=Math.max(...pts,0);
+  const pad=30; const x=i=>pad + i*(w-2*pad)/(pts.length-1);
+  const y=v=>h-pad - (v-min)/((max-min)||1)*(h-2*pad);
+  ctx.strokeStyle='#2a323d'; ctx.beginPath(); ctx.moveTo(pad,y(0)); ctx.lineTo(w-pad,y(0)); ctx.stroke();
+  ctx.strokeStyle='#58a6ff'; ctx.lineWidth=2; ctx.beginPath();
+  pts.forEach((v,i)=> i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+  ctx.stroke();
+  ctx.fillStyle='#58a6ff';
+  pts.forEach((v,i)=>{ ctx.beginPath(); ctx.arc(x(i),y(v),3,0,7); ctx.fill(); });
+}
+
+function renderGoals(){
+  const vGames = games.filter(g=>g.vision>0);
+  const avgV = vGames.length ? (vGames.reduce((a,g)=>a+g.vision,0)/vGames.length) : 0;
+  $('g-vision').textContent = avgV.toFixed(1);
+  const vp = Math.min(100, Math.round(avgV/1.8*100));
+  $('g-vision-bar').style.width = vp+'%';
+  $('g-vision-bar').style.background = avgV>=1.5?'var(--good)':avgV>=1?'var(--warn)':'var(--bad)';
+  $('g-vision-status').textContent = avgV>=1.8?'✅ Objectif atteint':avgV>=1.5?'🟡 Correct, vise 1.8':'🔴 Sous la cible (≥1.5)';
+
+  const dGames = games.filter(g=>g.deaths>=0);
+  const avgD = dGames.length ? (dGames.reduce((a,g)=>a+g.deaths,0)/dGames.length) : 0;
+  $('g-deaths').textContent = avgD.toFixed(1);
+  const dp = Math.min(100, Math.round(avgD/2*100));
+  $('g-deaths-bar').style.width = dp+'%';
+  $('g-deaths-bar').style.background = avgD<=2?'var(--good)':'var(--bad)';
+  $('g-deaths-status').textContent = avgD<=2?'✅ Dans la cible (≤2)':'🔴 Trop de morts en lane';
+}
+
+/* Routine */
+const routine = load(LS.routine, {});
+document.querySelectorAll('.checklist input[data-r]').forEach(cb=>{
+  cb.checked = !!routine[cb.dataset.r];
+  cb.onchange = () => { routine[cb.dataset.r]=cb.checked; save(LS.routine,routine); };
+});
+$('btn-reset-routine').onclick = () => {
+  document.querySelectorAll('.checklist input[data-r]').forEach(cb=>{cb.checked=false; routine[cb.dataset.r]=false;});
+  save(LS.routine,routine);
+};
+
+/* Mental */
+const mood = load(LS.mood, {});
+$('m-mood').value = mood.mood || '';
+$('m-note').value = mood.note || '';
+$('btn-save-mood').onclick = () => {
+  save(LS.mood, {mood:$('m-mood').value, note:$('m-note').value, date:new Date().toLocaleString('fr-FR')});
+  $('m-saved').textContent = 'Sauvegardé le '+new Date().toLocaleString('fr-FR');
+};
+
+renderDash();
+window.addEventListener('resize', drawChart);
+</script>
+</body>
+</html>
